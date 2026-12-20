@@ -191,6 +191,21 @@ for (const value of ['202602282', '20260228'.repeat(2) + '9', '20260228 dawn']) 
         context.shortestPeriod = shortestPeriod;
     }
 }
+// Once the result is capped, the remaining text cannot affect the score.
+{
+    const original = context.repeatedRun;
+    let probes = 0;
+    context.repeatedRun = (...args) => { probes++; return original(...args); };
+    try {
+        const mixed = Array.from({ length: 4096 }, (_, i) => String.fromCodePoint(0x4e00 + 2 * i)).join('');
+        assert.deepEqual(estimate(mixed), estimate(mixed.slice(0, 32)));
+        assert.equal(estimate(mixed, 'site', 'standard', 'pin', 6).level, 2);
+        assert.equal(estimate(mixed.slice(0, 5), 'site', 'standard', 'pin', 6).level, 1);
+        assert.ok(probes < 100, 'capped scores skip repeat searches in the long tail');
+    } finally {
+        context.repeatedRun = original;
+    }
+}
 // Nested periodic suffix-strippable inputs must stay linear rather than exploding exponentially.
 {
     let nested = '12!34@56#78$';

@@ -1113,8 +1113,10 @@
                     skips.push({ unitEnd: unitLen, runEnd: n });
                     repeatBits += Math.log2(n / unitLen);
                 }
+                // Remaining contributions are nonnegative. PIN still needs the uncapped 44-bit test.
+                var scoreLimit = mode === 'pin' ? Math.max(44, outBits) : outBits;
                 var bits = 0, seen = Object.create(null), prevCh, prevCp, count, baseBits;
-                for (i = 0; i < n; i++) {
+                for (i = 0; i < n && bits < scoreLimit; i++) {
                     limit = skips.length ? skips[skips.length - 1].unitEnd : n;
                     while ((run = repeatedRun(cps, i, limit))) {
                         limit = i + run.period;
