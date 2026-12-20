@@ -430,6 +430,27 @@ async function checkText(e, expected) {
     await checkText(onlineStorageFailure, 'ONLINE DESPITE STORAGE FAILURE'); await finish(onlineStorageFailure);
     openError = null; matchError = null;
 
+    // Both URLs update the same shell. The first transfer finishes last.
+    let releaseOld;
+    fetchImpl = () => new Promise((resolve) => { releaseOld = resolve; });
+    const older = event('fetch', req('?older'));
+    await tick();
+    fetchImpl = async () => new Response('LATEST');
+    const newer = event('fetch', req('index.html'));
+    await checkText(newer, 'LATEST'); // Network delivery must not wait for the first request.
+    const independent = event('fetch', req('favicon.ico', 'cors'));
+    await checkText(independent, 'LATEST');
+    await tick();
+    check(() => assert.equal(stores.get(names.RUNTIME).has(base + 'favicon.ico'), true,
+        'a pending navigation does not block icon writes'));
+    await finish(independent);
+    releaseOld(new Response('EARLIER'));
+    await checkText(older, 'EARLIER');
+    await Promise.all([finish(older), finish(newer)]);
+    fetchImpl = offline;
+    const afterOverlap = event('fetch', req(''));
+    await checkText(afterOverlap, 'LATEST'); await finish(afterOverlap);
+
     // A deployed revision gets fresh stores even if an older runtime cache is warm.
     const previousRuntime = stores.get(names.RUNTIME);
     previousRuntime.set(names.SHELL_URL, new Response('STALE PREVIOUS REVISION'));

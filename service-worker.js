@@ -126,15 +126,29 @@ function cancelBody(response) {
     }
 }
 
-function putInRuntimeCache(request, response, key) {
-    // 重定向响应写入运行时缓存会导致离线 navigate 请求（redirect: manual）被浏览器拒收。
-    if (response.status !== 200 || response.type === "opaque" || response.redirected) return Promise.resolve();
-    if (hasNoStore(response)) return Promise.resolve();
-    const copy = response.clone();
-    return caches.open(RUNTIME).then((cache) => cache.put(cacheKeyRequest(request, key), copy)).catch((err) => {
-        cancelBody(copy);
-        throw err;
+// Order writes by request start, not by download speed. Only the cache branch
+// waits for earlier requests to the same resource; network delivery stays parallel.
+const pendingWrites = new Map();
+function updateRuntimeCache(request, network, key) {
+    const previous = pendingWrites.get(key);
+    // Clone before respondWith hands the original body to the browser.
+    const ready = network.then((response) => {
+        if (response.status !== 200 || response.type === "opaque" || response.redirected || hasNoStore(response)) return null;
+        return response.clone();
+    }).catch(() => null);
+    const write = Promise.all([previous, ready]).then(async ([, copy]) => {
+        if (!copy) return;
+        try {
+            const cache = await caches.open(RUNTIME);
+            await cache.put(cacheKeyRequest(request, key), copy);
+        } catch (err) {
+            cancelBody(copy);
+        }
+    }).finally(() => {
+        if (pendingWrites.get(key) === write) pendingWrites.delete(key);
     });
+    pendingWrites.set(key, write);
+    return write;
 }
 
 // 截止时间覆盖响应头及应用资源的完整正文，避免半开连接阻塞缓存兜底。
@@ -208,7 +222,7 @@ self.addEventListener("fetch", (event) => {
     // HTML 与脚本都重新验证，不能只更新 HTML 却继续执行旧的加密核心。
     const network = fetchWithTimeout(request);
     // 在 fetch 事件中同步登记，并返回真正的写入 Promise，而不是 undefined。
-    event.waitUntil(network.then((response) => putInRuntimeCache(request, response, key)).catch(() => {}));
+    event.waitUntil(updateRuntimeCache(request, network, key));
     event.respondWith(
         network.then(async (response) => {
             if (response.status >= 500) {
