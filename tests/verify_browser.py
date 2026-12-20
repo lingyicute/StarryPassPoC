@@ -90,7 +90,16 @@ async def test_queue(browser, url):
     context, page = await mock_page(browser, url)
     try:
         await fill(page)
+        await page.evaluate("""() => {
+            window.__resultChanges = new MutationObserver(records => { __mutations += records.length; });
+            for (const id of ['password-output', 'copy-btn', 'strength', 'derive-bar', 'pwd-length']) {
+                __resultChanges.observe(document.getElementById(id), {attributes:true, childList:true, subtree:true});
+            }
+            window.__mutations = 0;
+        }""")
         await page.clock.run_for(300)
+        check(await page.evaluate('() => { __resultChanges.disconnect(); return __mutations; }') == 0,
+              'debounce dispatch does not redraw the unchanged generating state')
         first = (await requests(page))[0]
         await reply(page, first)
         check(await page.is_enabled('#copy-btn'), 'mock baseline available')

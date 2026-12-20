@@ -1334,6 +1334,7 @@
                 strengthLabel.textContent = est.label;
             }
             function setBusy(on) {
+                if (deriveBar.hidden === !on) return;
                 deriveBar.hidden = !on;
                 deriveBar.classList.toggle('is-busy', on);
             }
@@ -1352,15 +1353,17 @@
                 pwdLength.textContent = effectiveLength() + ' 位';
             }
 
-            function showEmpty(placeholder) {
-                renderedPayload = null;
-                output.textContent = placeholder;
-                output.removeAttribute('translate');
-                output.classList.add('password--empty');
-                copyBtn.disabled = true;
-                clearCopyFeedback();
-                setStrength({ level: 0, label: '—' });
-                setBusy(false);
+            function showEmpty(placeholder, generating) {
+                if (!copyBtn.disabled || renderedPayload) {
+                    renderedPayload = null;
+                    output.removeAttribute('translate');
+                    output.classList.add('password--empty');
+                    copyBtn.disabled = true;
+                    clearCopyFeedback();
+                    setStrength({ level: 0, label: '—' });
+                }
+                if (output.textContent !== placeholder) output.textContent = placeholder;
+                setBusy(!!generating);
             }
 
             function errorText(err) {
@@ -1576,9 +1579,8 @@
                     clearCodeBtn.querySelectorAll('.ripple-wave').forEach(function (w) { w.remove(); });
                 }
                 resetBtn.disabled = !master && !code;
-                pwdLength.textContent = effectiveLength() + ' 位';
-                showEmpty(hasInput ? (composing ? '输入中…' : '生成中…') : (master || code ? '请填写完整的主密码和代号' : '请输入主密码和代号'));
-                setBusy(hasInput && !composing);
+                showEmpty(hasInput ? (composing ? '输入中…' : '生成中…') : (master || code ? '请填写完整的主密码和代号' : '请输入主密码和代号'),
+                    hasInput && !composing);
                 return hasInput;
             }
 
