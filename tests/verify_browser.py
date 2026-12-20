@@ -940,7 +940,7 @@ async def test_tap_feedback_and_keyboard_focus(browser, url):
                 const wave=button.querySelector('.ripple-wave');
                 self.__touchFeedback={pointer:event.pointerType, wave:!!wave,
                     animation:wave ? getComputedStyle(wave).animationName : null};
-            }, {once:true});
+            });
         }""")
         theme = await page.get_attribute('html', 'data-theme')
         await page.locator('#theme-toggle').tap()
@@ -949,6 +949,11 @@ async def test_tap_feedback_and_keyboard_focus(browser, url):
         feedback = await page.evaluate('__touchFeedback')
         check(feedback == {'pointer': 'touch', 'wave': True, 'animation': 'ripple'},
               'real touch keeps the custom animated ripple')
+        await page.emulate_media(reduced_motion='reduce')
+        await page.locator('#theme-toggle .ripple-wave').wait_for(state='detached')
+        await page.locator('#theme-toggle').tap()
+        check(await page.evaluate('__touchFeedback.wave === false'), 'reduced motion skips ripple creation')
+        check(await page.get_attribute('html', 'data-theme') == theme, 'reduced motion keeps touch activation')
         await page.locator('#policy summary').tap()
         check(await page.evaluate("document.getElementById('policy').open"),
               'native highlight suppression does not disable summary touch activation')

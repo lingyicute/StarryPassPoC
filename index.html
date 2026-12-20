@@ -1711,9 +1711,11 @@
                 }
             });
 
+            var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
             document.querySelectorAll('.ripple').forEach(function (btn) {
                 btn.addEventListener('pointerdown', function (e) {
                     if (btn.disabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
+                    if (reducedMotion && reducedMotion.matches) return;
                     var rect = btn.getBoundingClientRect();
                     var size = Math.max(rect.width, rect.height) * 2.2;
                     var wave = document.createElement('span');
