@@ -1566,6 +1566,7 @@
             }
             startWorker();
 
+            var inputComplete = false;
             function invalidateResult(composing) {
                 clearTimeout(debounceTimer);
                 debounceTimer = null;
@@ -1574,17 +1575,17 @@
                 if (document.activeElement === counterInput) state.counter = readCounter();
                 else clampCounter();
                 var master = masterInput.value, code = codeInput.value;
-                var hasInput = master !== '' && code.trim() !== '';
-                if (!hasInput) wipeEngines();
+                inputComplete = master !== '' && code.trim() !== '';
+                if (!inputComplete) wipeEngines();
                 clearCodeBtn.hidden = code === '';
                 clearCodeBtn.disabled = code === '';
                 if (code === '') {
                     clearCodeBtn.querySelectorAll('.ripple-wave').forEach(function (w) { w.remove(); });
                 }
                 resetBtn.disabled = !master && !code;
-                showEmpty(hasInput ? (composing ? '输入中…' : '生成中…') : (master || code ? '请填写完整的主密码和代号' : '请输入主密码和代号'),
-                    hasInput && !composing);
-                return hasInput;
+                showEmpty(inputComplete ? (composing ? '输入中…' : '生成中…') : (master || code ? '请填写完整的主密码和代号' : '请输入主密码和代号'),
+                    inputComplete && !composing);
+                return inputComplete;
             }
 
             var masterComposing = false, codeComposing = false;
@@ -1602,9 +1603,13 @@
                 var composing = !!(e && e.isComposing) || masterComposing || codeComposing;
                 if (invalidateResult(composing) && !composing) debounceTimer = setTimeout(refresh, 280);
             }
-            // A change-only edit can leave a stale result visible. Reconcile only
-            // live tasks/results so an ordinary blur never retries a failed task.
+            // Incomplete forms have no payload to compare. Track completeness,
+            // not a second copy of the inputs, and never retry a failure on blur.
             function commitText() {
+                if (!inputComplete || !masterInput.value || !codeInput.value.trim()) {
+                    scheduleRefresh();
+                    return;
+                }
                 recoverSilentEdit(renderedPayload || pendingPayload || currentPayload);
             }
             masterInput.addEventListener('change', commitText);

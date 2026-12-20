@@ -89,8 +89,13 @@ async def mock_page(browser, url):
 async def test_change_only(browser, url):
     context, page = await mock_page(browser, url)
     try:
-        await fill(page)
+        change = "(el, value) => { el.value = value; el.dispatchEvent(new Event('change')); }"
+        await page.eval_on_selector('#code-input', change, 'github')
+        check(await page.is_enabled('#reset-btn') and await page.is_visible('#clear-code-btn'),
+              'change-only site entry enables clearing an incomplete form')
+        await page.eval_on_selector('#master-input', change, 'correct horse battery staple')
         await page.clock.run_for(300)
+        check(len(await requests(page)) == 1, 'change-only initial fill starts one derivation')
         await reply(page, (await requests(page))[0])
         for field in ('master', 'code'):
             selector = f'#{field}-input'
@@ -113,6 +118,12 @@ async def test_change_only(browser, url):
         await page.dispatch_event('#code-input', 'change')
         await page.clock.run_for(300)
         check(len(await requests(page)) == 4, 'commit after a failed task does not trigger a retry')
+        await page.eval_on_selector('#code-input', change, '   ')
+        check('请填写完整' in await page.inner_text('#password-output') and await page.is_enabled('#clear-code-btn'),
+              'change-only whitespace leaves the form incomplete but clearable')
+        await page.eval_on_selector('#code-input', change, 'restored')
+        await page.clock.run_for(300)
+        check(len(await requests(page)) == 5, 'change-only refill after clearing starts a new task')
     finally:
         await context.close()
 
