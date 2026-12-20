@@ -1600,6 +1600,13 @@
                 var composing = !!(e && e.isComposing) || masterComposing || codeComposing;
                 if (invalidateResult(composing) && !composing) debounceTimer = setTimeout(refresh, 280);
             }
+            // A change-only edit can leave a stale result visible. Reconcile only
+            // live tasks/results so an ordinary blur never retries a failed task.
+            function commitText() {
+                recoverSilentEdit(renderedPayload || pendingPayload || currentPayload);
+            }
+            masterInput.addEventListener('change', commitText);
+            codeInput.addEventListener('change', commitText);
             masterInput.addEventListener('compositionstart', function () { masterComposing = true; scheduleRefresh({ isComposing: true }); });
             codeInput.addEventListener('compositionstart', function () { codeComposing = true; scheduleRefresh({ isComposing: true }); });
             masterInput.addEventListener('input', function (e) { if (e && typeof e.isComposing === 'boolean') masterComposing = e.isComposing; scheduleRefresh(e); });

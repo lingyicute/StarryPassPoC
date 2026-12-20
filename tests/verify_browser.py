@@ -86,6 +86,37 @@ async def mock_page(browser, url):
     return context, page
 
 
+async def test_change_only(browser, url):
+    context, page = await mock_page(browser, url)
+    try:
+        await fill(page)
+        await page.clock.run_for(300)
+        await reply(page, (await requests(page))[0])
+        for field in ('master', 'code'):
+            selector = f'#{field}-input'
+            await page.eval_on_selector(selector, "el => { el.value += 'X'; el.dispatchEvent(new Event('change')); }")
+            check(not await page.is_enabled('#copy-btn') and await page.inner_text('#password-output') != FAKE_PASSWORD,
+                  f'change-only {field} edit removes the stale result immediately')
+            await page.clock.run_for(300)
+            task = (await requests(page))[-1]
+            check(task[field] == await page.input_value(selector), f'change-only {field} edit reaches the worker')
+            await page.dispatch_event(selector, 'change')
+            await reply(page, task)
+            await page.dispatch_event(selector, 'change')
+            check(await page.is_enabled('#copy-btn'), 'unchanged commits preserve pending and rendered results')
+        await page.clock.run_for(300)
+        check(len(await requests(page)) == 3, 'unchanged commits do not restart derivation')
+        await page.fill('#code-input', 'failed-task')
+        await page.clock.run_for(300)
+        failed = (await requests(page))[-1]
+        await page.evaluate('id => __workers.at(-1).reply({id, ok: false})', failed['id'])
+        await page.dispatch_event('#code-input', 'change')
+        await page.clock.run_for(300)
+        check(len(await requests(page)) == 4, 'commit after a failed task does not trigger a retry')
+    finally:
+        await context.close()
+
+
 async def test_queue(browser, url):
     context, page = await mock_page(browser, url)
     try:
@@ -1067,6 +1098,7 @@ async def main():
                 browser = await playwright.chromium.launch(args=['--ignore-certificate-errors'])
                 try:
                     await test_history_wipes_master(playwright, url, state)
+                    await test_change_only(browser, url)
                     await test_queue(browser, url)
                     await test_clear_inflight(browser, url)
                     await test_timeout_and_reset(browser, url)
