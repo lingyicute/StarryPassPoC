@@ -1644,7 +1644,7 @@
                 }
                 return !!ok;
             }
-            var copyResetTimer = null;
+            var copyResetTimer = null, copyAttempt = 0;
             function resetCopyButton() {
                 copyResetTimer = null;
                 copyBtn.classList.remove('is-copied');
@@ -1668,13 +1668,14 @@
                 // Autofill and programmatic value changes may not fire input.
                 if (!isCurrent(renderedPayload)) { scheduleRefresh(); return; }
                 clearCopyFeedback();
-                var text = output.textContent, copiedId = renderedPayload.id;
+                var text = output.textContent, copiedId = renderedPayload.id, attempt = ++copyAttempt;
                 function isStillValid() {
-                    return copiedId === deriveId && isCurrent(renderedPayload) && !copyBtn.disabled && output.textContent === text;
+                    return attempt === copyAttempt && copiedId === deriveId
+                        && isCurrent(renderedPayload) && !copyBtn.disabled && output.textContent === text;
                 }
                 copyText(text, isStillValid).then(function (ok) {
                     if (!isStillValid()) {
-                        if (copiedId === deriveId && !isCurrent(renderedPayload)) scheduleRefresh();
+                        if (attempt === copyAttempt && copiedId === deriveId && !isCurrent(renderedPayload)) scheduleRefresh();
                         return;
                     }
                     if (!ok) { showSnackbar('复制失败，请手动选择密码', ICONS.info, true); return; }
@@ -1682,7 +1683,6 @@
                     copyBtn.classList.add('is-copied');
                     copyLabel.textContent = '已复制';
                     copyBtn.querySelector('svg path').setAttribute('d', ICONS.check);
-                    clearTimeout(copyResetTimer);
                     copyResetTimer = setTimeout(resetCopyButton, 1800);
                 });
             });

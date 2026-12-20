@@ -451,6 +451,20 @@ async def test_copy_and_theme(browser, url):
               'silent change while waiting also blocks fallback copy and invalidates the output')
         await page.clock.run_for(300)
         await reply(page, (await requests(page))[-1])
+        await page.click('#copy-btn')
+        await page.evaluate('() => { window.__rejectFirst = __rejectCopy; }')
+        await page.click('#copy-btn')
+        await page.evaluate('__resolveCopy()')
+        await page.evaluate("__rejectFirst(new Error('late rejection'))")
+        check(await page.evaluate('__execCopies') == 0 and await page.inner_text('#copy-label') == '已复制',
+              'older rejection cannot trigger fallback after a newer copy succeeds')
+        await page.click('#copy-btn')
+        await page.evaluate('() => { window.__resolveFirst = __resolveCopy; }')
+        await page.click('#copy-btn')
+        await page.evaluate('__resolveFirst()')
+        check(not await page.locator('#snackbar.is-visible').count(),
+              'older success cannot confirm a pending retry')
+        await page.evaluate('__resolveCopy()')
         await page.evaluate("""() => {
             navigator.clipboard.writeText = () => Promise.reject(new Error('denied'));
             document.execCommand = () => true;
