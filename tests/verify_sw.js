@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const base = 'https://example.test/app/';
 const handlers = {}, stores = new Map(), installs = [], redirectedInstalls = new Set();
 const noStoreInstalls = new Set();
-let skipWaitingCalls = 0;
+let skipWaitingCalls = 0, matchCalls = 0;
 let fetchImpl, putGate = null, putError = null, openError = null, matchError = null, networkCalls = 0, checks = 0;
 const check = (fn) => { fn(); checks++; };
 const key = (request) => new URL(typeof request === 'string' ? request : request.url, base).href;
@@ -20,6 +20,7 @@ function installResponse(request) {
     return response;
 }
 function cachedMatch(name, request) {
+    matchCalls++;
     if (matchError === 'all' || matchError === name) throw new Error('INJECTED_cache_match');
     const response = stores.get(name)?.get(key(request));
     if (!response) return response;
@@ -380,8 +381,10 @@ async function checkText(e, expected) {
     stores.delete(names.RUNTIME);
     openError = names.RUNTIME;
     fetchImpl = offline;
+    const beforeFallback = matchCalls;
     const noRuntime = event('fetch', req('?runtime-unavailable=1'));
     await checkText(noRuntime, 'INSTALLED ' + names.SHELL_URL); await finish(noRuntime);
+    check(() => assert.equal(matchCalls - beforeFallback, 3, 'skip query keys never written by the worker'));
     check(() => assert.equal(stores.has(names.RUNTIME), false, 'offline read never needs to create runtime cache'));
     const noRuntimeCore = event('fetch', req('assets/js/spv2-core.js', 'cors'));
     await checkText(noRuntimeCore, 'INSTALLED ' + base + 'assets/js/spv2-core.js'); await finish(noRuntimeCore);
