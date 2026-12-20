@@ -466,6 +466,12 @@ async def test_copy_and_theme(browser, url):
         await poll(lambda: page.evaluate("document.getElementById('snackbar-text').textContent.startsWith('复制失败')"))
         check(not (await page.evaluate(snackbar_icon)).startswith('M382-240'),
               'failed copy does not show the success check mark')
+        check(await page.inner_text('#copy-label') == '复制密码'
+              and not await page.locator('#copy-btn.is-copied').count(),
+              'failed retry clears the previous success state immediately')
+        await page.fill('#code-input', 'next-result')
+        check(not await page.locator('#snackbar.is-visible').count(),
+              'editing dismisses feedback for the previous result')
         await page.emulate_media(color_scheme='dark')
         await page.evaluate("localStorage.setItem('sp-theme', 'light')")
         await page.reload()
