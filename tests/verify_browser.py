@@ -131,6 +131,19 @@ async def test_change_only(browser, url):
 async def test_queue(browser, url):
     context, page = await mock_page(browser, url)
     try:
+        await page.fill('#master-input', 'a')
+        check(await page.evaluate("""() => {
+            const observer = new MutationObserver(() => {});
+            for (const btn of document.querySelectorAll('#clear-code-btn, #reset-btn')) {
+                observer.observe(btn, {attributes: true});
+            }
+            const master = document.getElementById('master-input');
+            master.value += 'b';
+            master.dispatchEvent(new Event('input'));
+            const count = observer.takeRecords().length;
+            observer.disconnect();
+            return count;
+        }""") == 0, 'typing with an empty site does not rewrite unchanged button attributes')
         await fill(page)
         await page.evaluate("""() => {
             window.__resultChanges = new MutationObserver(records => { __mutations += records.length; });

@@ -1577,12 +1577,16 @@
                 var master = masterInput.value, code = codeInput.value;
                 inputComplete = master !== '' && code.trim() !== '';
                 if (!inputComplete) wipeEngines();
-                clearCodeBtn.hidden = code === '';
-                clearCodeBtn.disabled = code === '';
-                if (code === '') {
-                    clearCodeBtn.querySelectorAll('.ripple-wave').forEach(function (w) { w.remove(); });
+                var codeEmpty = code === '';
+                if (clearCodeBtn.hidden !== codeEmpty) {
+                    clearCodeBtn.hidden = codeEmpty;
+                    if (codeEmpty) {
+                        clearCodeBtn.querySelectorAll('.ripple-wave').forEach(function (w) { w.remove(); });
+                    }
                 }
-                resetBtn.disabled = !master && !code;
+                if (clearCodeBtn.disabled !== codeEmpty) clearCodeBtn.disabled = codeEmpty;
+                var formEmpty = !master && codeEmpty;
+                if (resetBtn.disabled !== formEmpty) resetBtn.disabled = formEmpty;
                 showEmpty(inputComplete ? (composing ? '输入中…' : '生成中…') : (master || code ? '请填写完整的主密码和代号' : '请输入主密码和代号'),
                     inputComplete && !composing);
                 return inputComplete;
