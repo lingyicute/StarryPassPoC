@@ -36,7 +36,7 @@ async function precache() {
     // Unlike addAll(), inspect cache policy before persisting any response.
     const results = await Promise.allSettled(requests.map(async (request) => {
         const response = await fetch(request);
-        if (!response.ok || response.status === 206) {
+        if (response.status !== 200) {
             cancelBody(response);
             throw new Error(`Cannot precache ${request.url}: HTTP ${response.status}`);
         }

@@ -102,6 +102,13 @@ async function checkText(e, expected) {
     await assert.rejects(finish(event('install')), /Cannot precache .*favicon.ico: HTTP 404/);
     check(() => assert.equal(skipWaitingCalls, 0));
     check(() => assert.ok(!stores.has(names.VERSION)));
+    for (const status of [204, 205, 206]) {
+        fetchImpl = async (request) => request.url === names.SHELL_URL
+            ? new Response(null, { status }) : installResponse(request);
+        await assert.rejects(finish(event('install')), new RegExp(`Cannot precache .*index.html: HTTP ${status}`));
+        check(() => assert.equal(skipWaitingCalls, 0));
+        check(() => assert.ok(!stores.has(names.VERSION)));
+    }
     installs.length = 0;
     // 托管方可能把 index.html 重定向到根目录；保存的响应必须去掉 redirected 标记。
     redirectedInstalls.add(names.SHELL_URL);
