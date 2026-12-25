@@ -1066,11 +1066,15 @@ async def test_tap_feedback_and_keyboard_focus(browser, url):
         check(focus['outline'] == 'solid' and focus['width'] >= 3 and focus['offset'] >= 2
               and focus['color'] != 'rgba(0, 0, 0, 0)',
               'keyboard focus retains its visible three-pixel outline')
+        # The background transitions for .2s: sample only settled colors.
+        settled = """async element => {
+            await Promise.all(element.getAnimations().map(animation => animation.finished));
+            return {active:element.matches(':active'), background:getComputedStyle(element).backgroundColor};
+        }"""
         await page.locator('#theme-toggle').hover()
-        before = await page.locator('#theme-toggle').evaluate('element => getComputedStyle(element).backgroundColor')
+        before = (await page.locator('#theme-toggle').evaluate(settled))['background']
         await page.mouse.down()
-        active = await page.locator('#theme-toggle').evaluate("""element => ({
-            active:element.matches(':active'), background:getComputedStyle(element).backgroundColor})""")
+        active = await page.locator('#theme-toggle').evaluate(settled)
         check(active['active'] and active['background'] != before,
               'custom pressed-state background is not suppressed')
         await page.mouse.up()
