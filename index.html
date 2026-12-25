@@ -1256,12 +1256,12 @@
                 clampCounter();
                 var next = parseInt(btn.getAttribute('data-len'), 10);
                 if (next === state.length) {
-                    if (state.counter !== prevCounter) scheduleRefresh();
+                    if (state.counter !== prevCounter) applyPolicy();
                     return;
                 }
                 state.length = next;
                 syncLengthChips();
-                scheduleRefresh();
+                applyPolicy();
             });
             document.getElementById('mode-chips').addEventListener('click', function (e) {
                 var btn = e.target.closest('[data-mode]'); if (!btn) return;
@@ -1269,13 +1269,13 @@
                 clampCounter();
                 var next = btn.getAttribute('data-mode');
                 if (next === state.mode) {
-                    if (state.counter !== prevCounter) scheduleRefresh();
+                    if (state.counter !== prevCounter) applyPolicy();
                     return;
                 }
                 state.mode = next;
                 setChipGroup(this, 'data-mode', state.mode);
                 syncLengthChips();
-                scheduleRefresh();
+                applyPolicy();
             });
             document.getElementById('tier-chips').addEventListener('click', function (e) {
                 var btn = e.target.closest('[data-tier]'); if (!btn) return;
@@ -1308,13 +1308,13 @@
                 var prev = state.counter;
                 state.counter = Math.max(1, readCounter() - 1);
                 counterInput.value = String(state.counter);
-                if (state.counter !== prev) scheduleRefresh();
+                if (state.counter !== prev) applyPolicy();
             });
             document.getElementById('ctr-inc').addEventListener('click', function () {
                 var prev = state.counter;
                 state.counter = Math.min(9999, readCounter() + 1);
                 counterInput.value = String(state.counter);
-                if (state.counter !== prev) scheduleRefresh();
+                if (state.counter !== prev) applyPolicy();
             });
             counterInput.addEventListener('input', function () {
                 var prev = state.counter;
@@ -1606,6 +1606,12 @@
             function scheduleRefresh(e) {
                 var composing = !!(e && e.isComposing) || masterComposing || codeComposing;
                 if (invalidateResult(composing) && !composing) debounceTimer = setTimeout(refresh, 280);
+            }
+            // 已有结果时会话密钥已缓存，长度、字符集与序号按钮无需等防抖即可出新结果；
+            // 没有 Worker 时仍走防抖，先让界面完成绘制，再在主线程派生。
+            function applyPolicy() {
+                if (worker && renderedPayload) refresh();
+                else scheduleRefresh();
             }
             // Incomplete forms have no payload to compare. Track completeness,
             // not a second copy of the inputs, and never retry a failure on blur.

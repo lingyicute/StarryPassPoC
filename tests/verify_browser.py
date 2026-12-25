@@ -803,6 +803,8 @@ async def test_required_character_classes(browser, url):
             await page.evaluate("document.getElementById('policy').open = true")
         try:
             for mode, invalid, valid in cases:
+                # A shown result would make the mode click dispatch at once.
+                await page.fill('#code-input', '')
                 await page.click(f'#mode-chips [data-mode={mode}]')
                 for index, candidate in enumerate([*invalid, valid]):
                     await page.evaluate('value => window.__candidate = value', candidate)
@@ -1077,6 +1079,32 @@ async def test_tap_feedback_and_keyboard_focus(browser, url):
     print('PASS browser: inherited native tap suppression, real touch ripple and visible keyboard focus')
 
 
+async def test_policy_click_latency(browser, url):
+    context, page = await mock_page(browser, url)
+    try:
+        await fill(page)
+        await page.clock.run_for(300)
+        await reply(page, (await requests(page))[-1])
+        for index, selector in enumerate(('#len-chips [data-len="20"]', '#mode-chips [data-mode=alnum]', '#ctr-inc')):
+            sent = len(await requests(page))
+            await page.click(selector)
+            posted = await requests(page)
+            check(len(posted) == sent + 1, f'a shown result rederives without the debounce ({index})')
+            length = posted[-1]['length']
+            await reply(page, posted[-1], ('aA1!' if posted[-1]['mode'] == 'full' else 'aA1b') * (length // 4))
+        sent = len(await requests(page))
+        await page.click('#tier-chips [data-tier=paranoid]')
+        await page.click('#len-chips [data-len="24"]')
+        check(len(await requests(page)) == sent, 'a tier change stays debounced, including later clicks')
+        await page.clock.run_for(300)
+        posted = await requests(page)
+        check(len(posted) == sent + 1 and posted[-1]['tier'] == 'paranoid' and posted[-1]['length'] == 24,
+              'debounced policy changes coalesce into one derivation')
+    finally:
+        await context.close()
+    print('PASS browser: policy buttons rederive a shown result immediately')
+
+
 async def main():
     with tempfile.TemporaryDirectory(prefix='starrypass-browser-') as temporary:
         site = Path(temporary)
@@ -1137,6 +1165,7 @@ async def main():
                     await test_theme_without_storage(browser, url)
                     await test_malformed_results(browser, url)
                     await test_required_character_classes(browser, url)
+                    await test_policy_click_latency(browser, url)
                     await test_real_crypto(browser, url)
                     await test_service_worker(browser, url, site, state)
                     await test_service_worker_no_store_install(browser, url, state)
