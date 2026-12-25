@@ -331,40 +331,30 @@ function spv2CoreFactory(workerGlobal, forcePureJs) {
     var JS_R = new Int32Array(256), JS_Z = new Int32Array(256);
     function jsGRound(Z, a, b, c, d) {
         var alo = Z[a], ahi = Z[a + 1], blo = Z[b], bhi = Z[b + 1], clo = Z[c], chi = Z[c + 1], dlo = Z[d], dhi = Z[d + 1];
-        var a0, a1, b0, b1, p0, p1, p2, p3, mid, mlo, mhi, s, xlo, xhi;
+        var mlo, mhi, s, xlo, xhi;
 
-        a0 = alo & 0xffff; a1 = alo >>> 16; b0 = blo & 0xffff; b1 = blo >>> 16;
-        p0 = Math.imul(a0, b0); p1 = Math.imul(a0, b1); p2 = Math.imul(a1, b0); p3 = Math.imul(a1, b1);
-        mid = (p0 >>> 16) + (p1 & 0xffff) + (p2 & 0xffff);
-        mlo = (mid << 16) | (p0 & 0xffff); mhi = p3 + (p1 >>> 16) + (p2 >>> 16) + (mid >>> 16);
-        mhi = (mhi << 1) | (mlo >>> 31); mlo = mlo << 1;
+        // fBlaMka: x += y + 2·lo32(x)·lo32(y)。低 32 位由 imul 精确给出；双精度乘积的舍入误差
+        // 远小于 2^31，同 mulHi32 即得精确高位，运算量远少于 16 位分段乘法（无 JIT 时尤其明显）。
+        mlo = Math.imul(alo, blo) << 1;
+        mhi = ((2 * (alo >>> 0) * (blo >>> 0) - (mlo >>> 0)) / 4294967296 + 0.5) | 0;
         s = (alo >>> 0) + (blo >>> 0) + (mlo >>> 0);
         alo = s | 0; ahi = (ahi + bhi + mhi + ((s / 4294967296) | 0)) | 0;
         xlo = dlo ^ alo; xhi = dhi ^ ahi; dlo = xhi; dhi = xlo;
 
-        a0 = clo & 0xffff; a1 = clo >>> 16; b0 = dlo & 0xffff; b1 = dlo >>> 16;
-        p0 = Math.imul(a0, b0); p1 = Math.imul(a0, b1); p2 = Math.imul(a1, b0); p3 = Math.imul(a1, b1);
-        mid = (p0 >>> 16) + (p1 & 0xffff) + (p2 & 0xffff);
-        mlo = (mid << 16) | (p0 & 0xffff); mhi = p3 + (p1 >>> 16) + (p2 >>> 16) + (mid >>> 16);
-        mhi = (mhi << 1) | (mlo >>> 31); mlo = mlo << 1;
+        mlo = Math.imul(clo, dlo) << 1;
+        mhi = ((2 * (clo >>> 0) * (dlo >>> 0) - (mlo >>> 0)) / 4294967296 + 0.5) | 0;
         s = (clo >>> 0) + (dlo >>> 0) + (mlo >>> 0);
         clo = s | 0; chi = (chi + dhi + mhi + ((s / 4294967296) | 0)) | 0;
         xlo = blo ^ clo; xhi = bhi ^ chi; blo = (xlo >>> 24) | (xhi << 8); bhi = (xhi >>> 24) | (xlo << 8);
 
-        a0 = alo & 0xffff; a1 = alo >>> 16; b0 = blo & 0xffff; b1 = blo >>> 16;
-        p0 = Math.imul(a0, b0); p1 = Math.imul(a0, b1); p2 = Math.imul(a1, b0); p3 = Math.imul(a1, b1);
-        mid = (p0 >>> 16) + (p1 & 0xffff) + (p2 & 0xffff);
-        mlo = (mid << 16) | (p0 & 0xffff); mhi = p3 + (p1 >>> 16) + (p2 >>> 16) + (mid >>> 16);
-        mhi = (mhi << 1) | (mlo >>> 31); mlo = mlo << 1;
+        mlo = Math.imul(alo, blo) << 1;
+        mhi = ((2 * (alo >>> 0) * (blo >>> 0) - (mlo >>> 0)) / 4294967296 + 0.5) | 0;
         s = (alo >>> 0) + (blo >>> 0) + (mlo >>> 0);
         alo = s | 0; ahi = (ahi + bhi + mhi + ((s / 4294967296) | 0)) | 0;
         xlo = dlo ^ alo; xhi = dhi ^ ahi; dlo = (xlo >>> 16) | (xhi << 16); dhi = (xhi >>> 16) | (xlo << 16);
 
-        a0 = clo & 0xffff; a1 = clo >>> 16; b0 = dlo & 0xffff; b1 = dlo >>> 16;
-        p0 = Math.imul(a0, b0); p1 = Math.imul(a0, b1); p2 = Math.imul(a1, b0); p3 = Math.imul(a1, b1);
-        mid = (p0 >>> 16) + (p1 & 0xffff) + (p2 & 0xffff);
-        mlo = (mid << 16) | (p0 & 0xffff); mhi = p3 + (p1 >>> 16) + (p2 >>> 16) + (mid >>> 16);
-        mhi = (mhi << 1) | (mlo >>> 31); mlo = mlo << 1;
+        mlo = Math.imul(clo, dlo) << 1;
+        mhi = ((2 * (clo >>> 0) * (dlo >>> 0) - (mlo >>> 0)) / 4294967296 + 0.5) | 0;
         s = (clo >>> 0) + (dlo >>> 0) + (mlo >>> 0);
         clo = s | 0; chi = (chi + dhi + mhi + ((s / 4294967296) | 0)) | 0;
         xlo = blo ^ clo; xhi = bhi ^ chi; blo = (xlo << 1) | (xhi >>> 31); bhi = (xhi << 1) | (xlo >>> 31);
